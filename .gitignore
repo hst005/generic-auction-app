@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+
+# iCloud / Cursor / editor
+.icloud
+*.icloud
+.cursor/
+.vscode/
+.idea/
+
+# Logs and OS
+*.log
+Thumbs.db

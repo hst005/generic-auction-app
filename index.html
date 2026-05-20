@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Generic Auction App</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<style>
+  :root {
+    --bg: #0b1220;
+    --bg-2: #0f1a2e;
+    --panel: #131f38;
+    --panel-2: #18254060;
+    --border: #25345a;
+    --text: #e6edf7;
+    --muted: #8aa0c6;
+    --gold: #f5c451;
+    --gold-2: #ffd479;
+    --green: #2dd4bf;
+    --red: #ef4444;
+    --blue: #60a5fa;
+    --purple: #a78bfa;
+    --orange: #fb923c;
+    --pink: #f472b6;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: radial-gradient(1200px 600px at 20% -10%, #1b2a4e 0%, transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, #2b1d4d 0%, transparent 60%),
+                var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  a { color: var(--gold-2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button {
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    transition: transform .05s ease, background .15s ease, border-color .15s ease;
+  }
+  button:hover { background: #1a2a4d; border-color: #36487a; }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: linear-gradient(180deg, var(--gold-2), var(--gold));
+    color: #1a1407;
+    border-color: #b6892a;
+  }
+  button.primary:hover { filter: brightness(1.05); }
+  button.success { background: #134e3a; border-color: #1f8a66; color: #d6fff1; }
+  button.success:hover { background: #196a4f; }
+  button.danger { background: #4a1320; border-color: #8a1f3a; color: #ffd0d8; }
+  button.danger:hover { background: #6b1a2c; }
+  button.ghost { background: transparent; }
+  button[disabled] { opacity: .45; cursor: not-allowed; }
+  input, select, textarea {
+    font-family: inherit;
+    font-size: 14px;
+    background: #0c1730;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    outline: none;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--gold); }
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  /* ========== Login ========== */
+  .login-wrap {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .login-card {
+    width: 100%; max-width: 460px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 24px;
+  }
+  .brand-mark {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--gold-2), var(--gold));
+    color: #1a1407;
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 18px;
+  }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: .3px; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .pin-input {
+    font-size: 22px; letter-spacing: 12px; text-align: center;
+    padding: 14px;
+    margin: 10px 0 8px;
+  }
+  .login-hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 8px; }
+  .login-error { color: #ff8a9a; font-size: 13px; margin-top: 10px; text-align: center; min-height: 16px; }
+
+  /* ========== Setup Wizard ========== */
+  .setup-wrap {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .setup-card {
+    width: 100%; max-width: 720px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  }
+  .setup-steps {
+    display: flex; gap: 8px; margin-bottom: 20px;
+  }
+  .setup-step {
+    flex: 1; height: 6px; border-radius: 3px;
+    background: #1d2a4f;
+  }
+  .setup-step.done { background: linear-gradient(90deg, var(--gold-2), var(--gold)); }
+  .setup-step.active { background: var(--gold); }
+  .setup-title { font-size: 22px; margin: 0 0 6px; }
+  .setup-sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+  .setup-grid-2 {
+    display: grid; gap: 12px;
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (max-width: 640px) { .setup-grid-2 { grid-template-columns: 1fr; } }
+  .setup-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .setup-row label { font-size: 13px; color: var(--muted); }
+  .setup-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 20px; }
+  .captain-rows { display: grid; gap: 10px; margin-bottom: 8px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+  .captain-row {
+    display: grid; grid-template-columns: 28px 1fr;
+    gap: 10px; align-items: center;
+  }
+  .captain-row .num {
+    background: #0c1730; border: 1px solid var(--border);
+    border-radius: 6px; text-align: center; padding: 8px 0;
+    font-size: 12px; color: var(--muted);
+  }
+
+  /* ========== Header ========== */
+  header.app-header {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+    background: linear-gradient(180deg, rgba(11,18,32,0.95), rgba(11,18,32,0.75));
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    max-width: 1400px; margin: 0 auto;
+    padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .header-title { display: flex; align-items: center; gap: 12px; }
+  .header-title h2 { margin: 0; font-size: 18px; letter-spacing: .3px; }
+  .role-badge {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    background: #20305a; color: var(--gold-2);
+    padding: 4px 8px; border-radius: 999px; letter-spacing: 1px;
+  }
+  .role-badge.viewer { background: #1b3a2e; color: #7ee9c8; }
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .status-pill {
+    font-size: 12px; color: var(--muted);
+    background: var(--panel-2); padding: 6px 10px; border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+
+  /* ========== Layout ========== */
+  .grid { display: grid; gap: 16px; }
+  .grid-main { grid-template-columns: 1fr; }
+  @media (min-width: 980px) {
+    .grid-main { grid-template-columns: 1.1fr 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .panel h3 {
+    margin: 0 0 12px; font-size: 14px; letter-spacing: .8px;
+    text-transform: uppercase; color: var(--muted);
+  }
+
+  /* ========== Current player ========== */
+  .current-card {
+    background: linear-gradient(135deg, #1a2649 0%, #2a1c4b 100%);
+    border: 1px solid #3a4a82;
+    border-radius: 14px; padding: 22px;
+    position: relative; overflow: hidden;
+  }
+  .current-card::after {
+    content: ''; position: absolute; right: -50px; top: -50px;
+    width: 200px; height: 200px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(245,196,81,0.18), transparent 70%);
+  }
+  .current-name {
+    font-size: 34px; font-weight: 800; letter-spacing: .3px;
+    margin: 4px 0 2px;
+    background: linear-gradient(180deg, #fff, #d8e1f5);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .current-meta { color: var(--muted); font-size: 13px; }
+  .current-actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .placeholder-card { padding: 22px; text-align: center; color: var(--muted); border: 1.5px dashed #2a3a66; border-radius: 14px; }
+
+  /* Sell controls */
+  .sell-grid {
+    display: grid; gap: 10px;
+    grid-template-columns: 2fr 1fr auto auto;
+    align-items: center; margin-top: 14px;
+  }
+  @media (max-width: 720px) { .sell-grid { grid-template-columns: 1fr 1fr; } }
+
+  /* ========== Teams ========== */
+  .teams-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+  .team-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    border-left: 4px solid var(--accent, var(--gold));
+  }
+  .team-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .team-name { font-weight: 700; font-size: 16px; word-break: break-word; }
+  .team-budget { font-weight: 700; color: var(--gold-2); white-space: nowrap; }
+  .team-budget small { color: var(--muted); font-weight: 400; font-size: 11px; margin-left: 4px; }
+  .team-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .team-slots {
+    margin-top: 6px;
+    font-size: 11px; color: var(--muted);
+  }
+  .team-slots .full { color: #ff8a9a; font-weight: 700; }
+  .team-players { margin-top: 10px; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+  .team-players li {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 8px; border-radius: 6px; font-size: 13px;
+  }
+  .team-players li:nth-child(odd) { background: rgba(255,255,255,0.03); }
+  .team-players li .pname { display: flex; align-items: center; gap: 6px; word-break: break-word; }
+  .team-players .price { color: var(--gold-2); font-weight: 700; }
+  .team-empty { color: var(--muted); font-size: 12px; font-style: italic; padding: 8px; }
+
+  /* ========== Lists ========== */
+  .lists-grid {
+    display: grid; gap: 16px;
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (max-width: 720px) { .lists-grid { grid-template-columns: 1fr; } }
+  .list-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .list-head .count {
+    background: #0e1a35; border: 1px solid var(--border);
+    padding: 2px 8px; border-radius: 999px; font-size: 12px; color: var(--muted);
+  }
+
+  /* ========== Chips ========== */
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 4px 2px;
+  }
+  .chip-list .empty {
+    color: var(--muted); font-style: italic; padding: 10px 4px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #182547;
+    border: 1px solid #2c3f6e;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1;
+    user-select: none;
+    transition: background .12s, border-color .12s, transform .08s, box-shadow .12s;
+  }
+  .chip-pickable { cursor: pointer; }
+  .chip-pickable:hover {
+    background: #233362;
+    border-color: #4a5e96;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  .chip .chip-name { white-space: nowrap; }
+  .chip .chip-edit {
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    margin: 0;
+    cursor: pointer;
+    color: inherit;
+    border-radius: 4px;
+    opacity: 0;
+    line-height: 0;
+    transition: opacity .12s, background .12s;
+  }
+  .chip:hover .chip-edit { opacity: 0.55; }
+  .chip .chip-edit:hover { opacity: 1; background: rgba(255,255,255,0.12); }
+  .chip .chip-edit svg { width: 12px; height: 12px; display: block; }
+  .chip-current {
+    background: linear-gradient(135deg, #f5c451, #ffd479);
+    color: #1a1407;
+    border-color: #b6892a;
+    box-shadow: 0 0 0 2px rgba(245,196,81,0.35), 0 4px 14px rgba(245,196,81,0.25);
+  }
+  .chip-current:hover { background: linear-gradient(135deg, #f5c451, #ffd479); }
+  .chip-unsold {
+    background: #3a1f2c;
+    border-color: #6e3550;
+    color: #ffd0d8;
+  }
+  .chip-pickable.chip-unsold:hover {
+    background: #4f2738; border-color: #8a4566;
+  }
+  .empty { color: var(--muted); font-style: italic; padding: 12px; text-align: center; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .spacer { flex: 1; }
+  .hidden { display: none !important; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(3,7,18,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; padding: 16px;
+  }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 24px; width: 100%; max-width: 480px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { margin-top: 0; }
+  .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .form-row label { font-size: 13px; color: var(--muted); }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 16px; font-size: 14px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    z-index: 200; opacity: 0; transition: opacity .2s, transform .2s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, -8px); }
+  .toast.success { border-color: #1f8a66; }
+  .toast.error { border-color: #8a1f3a; }
+
+  /* Misc */
+  .helper { font-size: 12px; color: var(--muted); }
+  .kbd { background: #0c1730; border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+
+<!-- ============== LOGIN ============== -->
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <h1>Generic Auction App</h1>
+        <p>Enter your PIN to continue</p>
+      </div>
+    </div>
+    <input
+      id="pinInput"
+      class="pin-input"
+      type="password"
+      inputmode="numeric"
+      maxlength="4"
+      placeholder="••••"
+      autocomplete="off"
+    />
+    <button id="loginBtn" class="primary" style="width:100%; padding: 12px;">Enter</button>
+    <div id="loginError" class="login-error"></div>
+    <div class="login-hint">Host PIN unlocks setup &amp; auction controls. Viewer PIN shows live state only.</div>
+  </div>
+</div>
+
+<!-- ============== SETUP WIZARD (host only, first run) ============== -->
+<div id="setupView" class="setup-wrap hidden">
+  <div class="setup-card">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <h1>Auction Setup</h1>
+        <p>Configure once before the auction starts</p>
+      </div>
+    </div>
+    <div class="setup-steps">
+      <div class="setup-step" data-step="1"></div>
+      <div class="setup-step" data-step="2"></div>
+      <div class="setup-step" data-step="3"></div>
+    </div>
+
+    <!-- Step 1: counts + budget -->
+    <div id="setupStep1">
+      <h2 class="setup-title">Step 1 — Basics</h2>
+      <p class="setup-sub">How many captains, how many slots each captain has to fill, and how many points each captain starts with.</p>
+      <div class="setup-grid-2">
+        <div class="setup-row">
+          <label for="setupNumCaptains">Number of captains</label>
+          <input id="setupNumCaptains" type="number" min="2" max="20" value="6" />
+        </div>
+        <div class="setup-row">
+          <label for="setupMaxSlots">Max slots per captain (max players each captain can buy)</label>
+          <input id="setupMaxSlots" type="number" min="1" max="50" value="10" />
+        </div>
+        <div class="setup-row">
+          <label for="setupBudget">Starting points (budget) per captain</label>
+          <input id="setupBudget" type="number" min="1" value="1000" />
+        </div>
+        <div class="setup-row">
+          <label for="setupRoomId">Room ID (share with viewers; same ID = same live room)</label>
+          <input id="setupRoomId" type="text" placeholder="e.g. friday-night-auction" value="generic-auction" />
+        </div>
+      </div>
+      <div class="setup-actions">
+        <span></span>
+        <button id="setupStep1Next" class="primary">Next →</button>
+      </div>
+    </div>
+
+    <!-- Step 2: captain names -->
+    <div id="setupStep2" class="hidden">
+      <h2 class="setup-title">Step 2 — Captain names</h2>
+      <p class="setup-sub">Type each captain's name. Each captain starts with <b id="setupBudgetEcho">1000</b> points and <b id="setupSlotsEcho">10</b> slot(s).</p>
+      <div id="captainRows" class="captain-rows"></div>
+      <div class="setup-actions">
+        <button id="setupStep2Back" class="ghost">← Back</button>
+        <button id="setupStep2Next" class="primary">Next →</button>
+      </div>
+    </div>
+
+    <!-- Step 3: players -->
+    <div id="setupStep3" class="hidden">
+      <h2 class="setup-title">Step 3 — Player list</h2>
+      <p class="setup-sub">Paste the players who'll go up for auction — one name per line. You can also add or edit players later.</p>
+      <div class="setup-row">
+        <label for="setupPlayersText">Players (one per line)</label>
+        <textarea id="setupPlayersText" rows="12" placeholder="Player 1&#10;Player 2&#10;Player 3&#10;..."></textarea>
+        <div class="helper"><span id="setupPlayerCount">0</span> player(s) parsed. Minimum total slots needed: <span id="setupMinPlayers">0</span>.</div>
+      </div>
+      <div class="setup-actions">
+        <button id="setupStep3Back" class="ghost">← Back</button>
+        <button id="setupStep3Finish" class="primary">Start Auction</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== APP ============== -->
+<div id="appView" class="hidden">
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-title">
+        <div class="brand-mark" style="width:36px;height:36px;font-size:14px;">A</div>
+        <div>
+          <h2>Generic Auction</h2>
+          <div class="helper" id="sessionInfo">Session active</div>
+        </div>
+        <span id="roleBadge" class="role-badge">HOST</span>
+      </div>
+      <div class="header-actions">
+        <span class="status-pill" id="syncPill" title="">Local only</span>
+        <span class="status-pill" id="statusPill">—</span>
+        <button id="exitBtn" class="ghost">Exit</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Top section: current player + sell controls -->
+    <section class="grid grid-main">
+      <div class="panel">
+        <h3>Current Player</h3>
+        <div id="currentPlayerBox">
+          <div class="placeholder-card">No player up for bidding. Click <b>Pick Random Player</b> to start.</div>
+        </div>
+        <div class="current-actions host-only">
+          <button id="pickRandomBtn" class="primary">Pick Random Player</button>
+          <button id="manualPickBtn" class="ghost">Pick Manually…</button>
+          <span class="spacer"></span>
+          <button id="undoBtn" class="ghost" title="Undo last sale or unsold action">Undo Last</button>
+        </div>
+
+        <div id="sellControlsBox" class="host-only hidden" style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <h3 style="margin-bottom: 8px;">Assign Player</h3>
+          <div class="sell-grid">
+            <select id="sellTeamSelect"></select>
+            <input id="sellPriceInput" type="number" min="1" placeholder="Price" />
+            <button id="sellBtn" class="success">Sold</button>
+            <button id="unsoldBtn" class="danger">Unsold</button>
+          </div>
+          <div class="helper" style="margin-top: 8px;">Price is deducted from team's remaining budget. Captains that have hit their slot cap are blocked automatically.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Teams</h3>
+        <div id="teamsGrid" class="teams-grid"></div>
+      </div>
+    </section>
+
+    <!-- Available / Unsold lists -->
+    <section class="panel" style="margin-top: 16px;">
+      <div class="lists-grid">
+        <div>
+          <div class="list-head">
+            <h3 style="margin: 0;">Available Players</h3>
+            <span class="count" id="availableCount">0</span>
+          </div>
+          <div id="availableList" class="chip-list"></div>
+        </div>
+        <div>
+          <div class="list-head">
+            <h3 style="margin: 0;">Unsold (will return)</h3>
+            <span class="count" id="unsoldCount">0</span>
+          </div>
+          <div id="unsoldList" class="chip-list"></div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button id="addPlayerBtn" class="host-only">+ Add Player</button>
+        <button id="reauctionBtn" class="host-only">Re-auction Unsold</button>
+        <span class="spacer"></span>
+        <button id="exportBtn" class="primary">Download Excel</button>
+        <button id="resetBtn" class="host-only danger" title="Wipe all auction data and start over">Reset Auction</button>
+      </div>
+    </section>
+
+    <p class="helper" style="margin-top: 16px;">
+      Data is saved locally for 12 hours and synced across devices via the same room ID. Closing the tab is safe — reopening resumes the auction.
+      <span class="host-only">Host PIN: <span class="kbd">8888</span> • Viewer PIN: <span class="kbd">1234</span></span>
+    </p>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- Add player modal -->
+<div id="addPlayerModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 id="addPlayerTitle">Add Player</h3>
+    <div class="form-row">
+      <label for="newPlayerName">Player name</label>
+      <input id="newPlayerName" type="text" placeholder="e.g. Rohit Sharma" />
+    </div>
+    <div class="modal-actions">
+      <button id="cancelAddPlayer" class="ghost">Cancel</button>
+      <button id="confirmAddPlayer" class="primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Round complete modal: pool empty, unsold remain -->
+<div id="roundCompleteModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3>Round Complete</h3>
+    <p style="color: var(--text);">
+      All available players have been auctioned. <b id="roundUnsoldCount">0</b> player(s)
+      went unsold and need a second chance.
+    </p>
+    <p class="helper">Re-auction now brings every unsold player back into the available pool so you can pick the next bidding round.</p>
+    <div class="modal-actions">
+      <button id="roundEndAuction" class="ghost">End Auction</button>
+      <button id="roundReauction" class="primary">Re-auction Unsold</button>
+    </div>
+  </div>
+</div>
+
+<!-- Auction complete modal -->
+<div id="auctionDoneModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3>Auction Complete</h3>
+    <p style="color: var(--text);">Every player has been decided. Download the final report for the records.</p>
+    <div class="modal-actions">
+      <button id="auctionDoneClose" class="ghost">Close</button>
+      <button id="auctionDoneDownload" class="primary">Download Excel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manual pick modal -->
+<div id="manualPickModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3>Pick Player Manually</h3>
+    <div class="form-row">
+      <label for="manualPickSelect">Choose from available players</label>
+      <select id="manualPickSelect"></select>
+    </div>
+    <div class="modal-actions">
+      <button id="cancelManualPick" class="ghost">Cancel</button>
+      <button id="confirmManualPick" class="primary">Bring to Auction</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========================================================================
+// Constants
+// ========================================================================
+const HOST_PIN = "8888";
+const VIEWER_PIN = "1234";
+const STORAGE_KEY = "generic_auction_state_v1";
+const SESSION_KEY = "generic_auction_role";
+const ROOM_KEY = "generic_auction_room";
+const TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const DEFAULT_ROOM_ID = "generic-auction";
+
+// ========================================================================
+// Cloud sync (Firebase Realtime Database)
+// Same Firebase project as the original T15 app — separate "room" key
+// so different auctions don't collide.
+// ========================================================================
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDMBmikifD_vnYwxCWKm7l9AJGOiix4gEU",
+  authDomain: "auction-series.firebaseapp.com",
+  databaseURL: "https://auction-series-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "auction-series",
+  storageBucket: "auction-series.firebasestorage.app",
+  messagingSenderId: "376850954332",
+  appId: "1:376850954332:web:95bd3dd8632711a3484e99",
+  measurementId: "G-9PH9XNTT4S",
+};
+
+// Captain accent color palette (cycled by index for arbitrary captain counts)
+const CAPTAIN_COLORS = [
+  "#60a5fa", "#34d399", "#f472b6", "#fb923c",
+  "#a78bfa", "#f5c451", "#22d3ee", "#facc15",
+  "#fb7185", "#84cc16", "#c084fc", "#fda4af",
+  "#5eead4", "#fcd34d", "#93c5fd", "#fca5a5",
+  "#bef264", "#f0abfc", "#a5f3fc", "#fde68a",
+];
+
+// ========================================================================
+// State
+// ========================================================================
+let state = null;
+let role = null;        // "host" or "viewer"
+let roomId = DEFAULT_ROOM_ID;
+let setupStep = 1;
+
+function slug(s) {
+  return String(s || "").toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "");
+}
+
+function uid(prefix) {
+  return (prefix || "id") + "_" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+}
+
+function emptyState() {
+  return {
+    version: 1,
+    createdAt: Date.now(),
+    setupComplete: false,
+    startingBudget: 1000,
+    maxSlotsPerCaptain: 10,
+    captains: [],
+    players: [],
+    currentPlayerId: null,
+    history: [],
+  };
+}
+
+// Firebase Realtime DB strips empty arrays and null fields. Re-hydrate
+// them here so renderers / mutations can rely on a stable shape.
+function asArr(x) {
+  if (Array.isArray(x)) return x;
+  if (x && typeof x === "object") {
+    return Object.keys(x).sort((a, b) => (+a) - (+b)).map(k => x[k]);
+  }
+  return [];
+}
+
+function normalize(s) {
+  if (!s || typeof s !== "object") return null;
+  s.version = s.version || 1;
+  s.createdAt = s.createdAt || Date.now();
+  s.setupComplete = !!s.setupComplete;
+  s.startingBudget = typeof s.startingBudget === "number" ? s.startingBudget : 1000;
+  s.maxSlotsPerCaptain = typeof s.maxSlotsPerCaptain === "number" ? s.maxSlotsPerCaptain : 10;
+  s.currentPlayerId = s.currentPlayerId || null;
+  s.history = asArr(s.history);
+  s.captains = asArr(s.captains).map(c => ({
+    id: c.id,
+    name: c.name,
+    budget: typeof c.budget === "number" ? c.budget : s.startingBudget,
+    players: asArr(c.players).map(p => ({
+      id: p.id, name: p.name,
+      price: typeof p.price === "number" ? p.price : 0,
+    })),
+  }));
+  s.players = asArr(s.players).map(p => ({
+    id: p.id,
+    name: p.name || "",
+    status: p.status || "available",
+    soldToCaptainId: p.soldToCaptainId ?? null,
+    soldPrice: typeof p.soldPrice === "number" ? p.soldPrice : null,
+  }));
+  return s;
+}
+
+function loadLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.createdAt) return null;
+    if (Date.now() - parsed.createdAt > TTL_MS) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return normalize(parsed);
+  } catch (e) {
+    console.warn("Failed to load state", e);
+    return null;
+  }
+}
+
+function loadRoom() {
+  return localStorage.getItem(ROOM_KEY) || DEFAULT_ROOM_ID;
+}
+function saveRoom(r) {
+  localStorage.setItem(ROOM_KEY, r);
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  Cloud.push(state);
+}
+
+// ========================================================================
+// Cloud (Firebase) wrapper
+// ========================================================================
+const Cloud = {
+  enabled: false,
+  ref: null,
+  lastPushedJSON: null,
+  pushTimer: null,
+  subscribed: false,
+
+  init() {
+    try {
+      if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.databaseURL) return false;
+      if (typeof firebase === "undefined") {
+        console.warn("Firebase SDK not loaded yet");
+        return false;
+      }
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      this.ref = firebase.database().ref("auctions/" + roomId);
+      this.enabled = true;
+      return true;
+    } catch (e) {
+      console.error("Firebase init failed:", e);
+      return false;
+    }
+  },
+
+  async firstSnapshot() {
+    if (!this.enabled) return null;
+    const snap = await this.ref.once("value");
+    return snap.val() || null;
+  },
+
+  subscribe(onRemote) {
+    if (!this.enabled || this.subscribed) return;
+    this.subscribed = true;
+    this.ref.on("value", snap => {
+      const data = snap.val();
+      if (!data) return;
+      onRemote(data);
+    });
+  },
+
+  push(stateObj) {
+    if (!this.enabled) return;
+    this.lastPushedJSON = JSON.stringify(normalize(JSON.parse(JSON.stringify(stateObj))));
+    clearTimeout(this.pushTimer);
+    this.pushTimer = setTimeout(() => {
+      this.ref.set(stateObj).catch(e => {
+        console.error("Cloud push failed:", e);
+        toast("Cloud sync failed — working locally", "error");
+      });
+    }, 120);
+  },
+
+  async wipe() {
+    if (!this.enabled) return;
+    try { await this.ref.remove(); } catch (e) { console.warn(e); }
+  },
+};
+
+function cloudOnRemote(remote) {
+  const normalized = normalize(remote);
+  if (!normalized) return;
+  const nextJSON = JSON.stringify(normalized);
+  if (nextJSON === JSON.stringify(state)) return;
+  state = normalized;
+  Cloud.lastPushedJSON = nextJSON;
+  localStorage.setItem(STORAGE_KEY, nextJSON);
+  routeAfterStateLoaded();
+}
+
+async function ensureState() {
+  roomId = loadRoom();
+  if (Cloud.init()) {
+    const remoteRaw = await Cloud.firstSnapshot();
+    const remote = normalize(remoteRaw);
+    if (remote && remote.createdAt && (Date.now() - remote.createdAt <= TTL_MS)) {
+      state = remote;
+      Cloud.lastPushedJSON = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } else {
+      state = loadLocalState() || emptyState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (state.setupComplete) Cloud.push(state);
+    }
+    Cloud.subscribe(cloudOnRemote);
+  } else {
+    state = loadLocalState() || emptyState();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+}
+
+async function switchRoom(newRoomId) {
+  roomId = newRoomId;
+  saveRoom(newRoomId);
+  // Tear down old subscription if any
+  if (Cloud.enabled && Cloud.ref) {
+    try { Cloud.ref.off("value"); } catch (e) { /* noop */ }
+  }
+  Cloud.enabled = false;
+  Cloud.subscribed = false;
+  Cloud.ref = null;
+  Cloud.lastPushedJSON = null;
+  if (Cloud.init()) {
+    Cloud.subscribe(cloudOnRemote);
+  }
+}
+
+// ========================================================================
+// Auth
+// ========================================================================
+function login(pin) {
+  if (pin === HOST_PIN) {
+    role = "host";
+  } else if (pin === VIEWER_PIN) {
+    role = "viewer";
+  } else {
+    return false;
+  }
+  sessionStorage.setItem(SESSION_KEY, role);
+  return true;
+}
+
+function logout() {
+  sessionStorage.removeItem(SESSION_KEY);
+  role = null;
+  showOnly("loginView");
+  document.getElementById("pinInput").value = "";
+  document.getElementById("pinInput").focus();
+}
+
+function restoreSession() {
+  const saved = sessionStorage.getItem(SESSION_KEY);
+  if (saved === "host" || saved === "viewer") {
+    role = saved;
+    return true;
+  }
+  return false;
+}
+
+// ========================================================================
+// View routing
+// ========================================================================
+function showOnly(viewId) {
+  ["loginView", "setupView", "appView"].forEach(id => {
+    document.getElementById(id).classList.toggle("hidden", id !== viewId);
+  });
+}
+
+function routeAfterStateLoaded() {
+  if (!role) { showOnly("loginView"); return; }
+  if (!state) { showOnly("loginView"); return; }
+  if (!state.setupComplete) {
+    if (role === "host") {
+      showOnly("setupView");
+      renderSetup();
+    } else {
+      // Viewer waiting for host to finish setup
+      showOnly("appView");
+      renderApp();
+    }
+  } else {
+    showOnly("appView");
+    renderApp();
+  }
+}
+
+// ========================================================================
+// Setup wizard
+// ========================================================================
+function renderSetup() {
+  // restore prior values if any
+  document.getElementById("setupRoomId").value = roomId || DEFAULT_ROOM_ID;
+  document.getElementById("setupNumCaptains").value =
+    state.captains.length || document.getElementById("setupNumCaptains").value || 6;
+  document.getElementById("setupMaxSlots").value =
+    state.maxSlotsPerCaptain || document.getElementById("setupMaxSlots").value || 10;
+  document.getElementById("setupBudget").value =
+    state.startingBudget || document.getElementById("setupBudget").value || 1000;
+
+  goToSetupStep(1);
+}
+
+function goToSetupStep(step) {
+  setupStep = step;
+  [1,2,3].forEach(i => {
+    document.getElementById("setupStep" + i).classList.toggle("hidden", i !== step);
+    const node = document.querySelector(`.setup-step[data-step="${i}"]`);
+    if (node) {
+      node.classList.toggle("active", i === step);
+      node.classList.toggle("done", i < step);
+    }
+  });
+}
+
+function setupStep1Submit() {
+  const n = parseInt(document.getElementById("setupNumCaptains").value, 10);
+  const slots = parseInt(document.getElementById("setupMaxSlots").value, 10);
+  const budget = parseInt(document.getElementById("setupBudget").value, 10);
+  const room = (document.getElementById("setupRoomId").value || "").trim() || DEFAULT_ROOM_ID;
+
+  if (!Number.isFinite(n) || n < 2) { toast("At least 2 captains needed", "error"); return; }
+  if (!Number.isFinite(slots) || slots < 1) { toast("Max slots must be at least 1", "error"); return; }
+  if (!Number.isFinite(budget) || budget < 1) { toast("Budget must be a positive number", "error"); return; }
+
+  // If room changed, switch — re-init cloud later
+  const roomChanged = room !== roomId;
+
+  state.maxSlotsPerCaptain = slots;
+  state.startingBudget = budget;
+
+  // grow or shrink captain list to match n, preserving existing names
+  const cur = state.captains.slice();
+  if (cur.length < n) {
+    for (let i = cur.length; i < n; i++) {
+      cur.push({ id: uid("c"), name: "", budget, players: [] });
+    }
+  } else if (cur.length > n) {
+    cur.length = n;
+  }
+  // make sure all budgets match new starting budget (since not yet started)
+  cur.forEach(c => { c.budget = budget; c.players = []; });
+  state.captains = cur;
+
+  if (roomChanged) {
+    switchRoom(room);
+  }
+
+  document.getElementById("setupBudgetEcho").textContent = budget;
+  document.getElementById("setupSlotsEcho").textContent = slots;
+  renderCaptainRows();
+  goToSetupStep(2);
+}
+
+function renderCaptainRows() {
+  const wrap = document.getElementById("captainRows");
+  wrap.innerHTML = state.captains.map((c, i) => `
+    <div class="captain-row">
+      <div class="num">#${i + 1}</div>
+      <input type="text" data-captain-idx="${i}" placeholder="Captain ${i + 1} name" value="${escapeAttr(c.name || "")}" />
+    </div>
+  `).join("");
+}
+
+function setupStep2Submit() {
+  const inputs = document.querySelectorAll("#captainRows input[data-captain-idx]");
+  const names = [];
+  inputs.forEach(inp => {
+    const idx = parseInt(inp.dataset.captainIdx, 10);
+    const name = inp.value.trim();
+    names[idx] = name;
+  });
+  for (let i = 0; i < state.captains.length; i++) {
+    if (!names[i]) { toast("All captains need a name (row " + (i + 1) + ")", "error"); return; }
+  }
+  // ensure no duplicate names (case-insensitive)
+  const lowered = names.map(n => n.toLowerCase());
+  const dupSet = new Set();
+  for (const n of lowered) {
+    if (dupSet.has(n)) { toast("Captain names must be unique", "error"); return; }
+    dupSet.add(n);
+  }
+  state.captains.forEach((c, i) => { c.name = names[i]; });
+  goToSetupStep(3);
+}
+
+function updateSetupPlayerCount() {
+  const txt = document.getElementById("setupPlayersText").value;
+  const lines = txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  document.getElementById("setupPlayerCount").textContent = lines.length;
+  const minPlayers = state.captains.length * state.maxSlotsPerCaptain;
+  document.getElementById("setupMinPlayers").textContent = minPlayers;
+}
+
+function setupStep3Finish() {
+  const txt = document.getElementById("setupPlayersText").value;
+  const lines = txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (lines.length === 0) { toast("Add at least one player", "error"); return; }
+  // dedupe (case-insensitive), preserve first occurrence
+  const seen = new Set();
+  const finalNames = [];
+  for (const n of lines) {
+    const k = n.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    finalNames.push(n);
+  }
+  state.players = finalNames.map(name => ({
+    id: slug(name) + "_" + Math.random().toString(36).slice(2, 6),
+    name,
+    status: "available",
+    soldToCaptainId: null,
+    soldPrice: null,
+  }));
+  state.currentPlayerId = null;
+  state.history = [];
+  state.setupComplete = true;
+  state.createdAt = Date.now();
+  saveState();
+  showOnly("appView");
+  renderApp();
+  toast("Auction ready — pick the first player!");
+}
+
+// ========================================================================
+// Helpers
+// ========================================================================
+function getPlayer(id) {
+  return state.players.find(p => p.id === id) || null;
+}
+function getCaptain(id) {
+  return state.captains.find(c => c.id === id) || null;
+}
+function availablePlayers() {
+  return state.players.filter(p => p.status === "available");
+}
+function unsoldPlayers() {
+  return state.players.filter(p => p.status === "unsold");
+}
+function soldPlayers() {
+  return state.players.filter(p => p.status === "sold");
+}
+function captainSlotsLeft(c) {
+  const owned = Array.isArray(c.players) ? c.players.length : 0;
+  return state.maxSlotsPerCaptain - owned;
+}
+
+function toast(msg, kind) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = "toast show " + (kind || "");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => {
+    t.className = "toast";
+  }, 2400);
+}
+
+function fmtTime(ms) {
+  const d = new Date(ms);
+  return d.toLocaleString();
+}
+
+// ========================================================================
+// Actions
+// ========================================================================
+function pickRandomPlayer() {
+  let pool = availablePlayers();
+  if (state.currentPlayerId) {
+    pool = pool.filter(p => p.id !== state.currentPlayerId);
+  }
+  if (!pool.length) {
+    toast("No available players left", "error");
+    return;
+  }
+  const player = pool[Math.floor(Math.random() * pool.length)];
+  state.currentPlayerId = player.id;
+  saveState();
+  renderApp();
+}
+
+function pickPlayer(playerId) {
+  const p = getPlayer(playerId);
+  if (!p) return;
+  if (p.status === "sold") {
+    toast("Player already sold", "error");
+    return;
+  }
+  if (p.status === "unsold") {
+    p.status = "available";
+  }
+  state.currentPlayerId = playerId;
+  saveState();
+  renderApp();
+}
+
+function sellCurrent(captainId, price) {
+  if (!state.currentPlayerId) return;
+  const player = getPlayer(state.currentPlayerId);
+  const captain = getCaptain(captainId);
+  if (!player || !captain) return;
+  if (!Number.isFinite(price) || price <= 0) {
+    toast("Enter a valid price", "error");
+    return;
+  }
+  if (typeof captain.budget !== "number") captain.budget = state.startingBudget;
+  if (!Array.isArray(captain.players)) captain.players = [];
+  if (!Array.isArray(state.history)) state.history = [];
+  if (price > captain.budget) {
+    toast(captain.name + " has only " + captain.budget + " points left", "error");
+    return;
+  }
+  if (captain.players.length >= state.maxSlotsPerCaptain) {
+    toast(captain.name + " already has " + state.maxSlotsPerCaptain + " players (slot cap)", "error");
+    return;
+  }
+  captain.budget -= price;
+  captain.players.push({ id: player.id, name: player.name, price });
+  player.status = "sold";
+  player.soldToCaptainId = captain.id;
+  player.soldPrice = price;
+  state.history.push({
+    type: "sold", playerId: player.id, captainId: captain.id, price, at: Date.now(),
+  });
+  state.currentPlayerId = null;
+  saveState();
+  renderApp();
+  toast(player.name + " → " + captain.name + " for " + price);
+  maybeShowRoundCompleteModal();
+}
+
+function markCurrentUnsold() {
+  if (!state.currentPlayerId) return;
+  const player = getPlayer(state.currentPlayerId);
+  if (!player) return;
+  if (!Array.isArray(state.history)) state.history = [];
+  player.status = "unsold";
+  state.history.push({ type: "unsold", playerId: player.id, at: Date.now() });
+  state.currentPlayerId = null;
+  saveState();
+  renderApp();
+  toast(player.name + " marked unsold");
+  maybeShowRoundCompleteModal();
+}
+
+function undoLast() {
+  if (!Array.isArray(state.history)) state.history = [];
+  const last = state.history.pop();
+  if (!last) {
+    toast("Nothing to undo", "error");
+    return;
+  }
+  const player = getPlayer(last.playerId);
+  if (!player) {
+    saveState(); renderApp(); return;
+  }
+  if (last.type === "sold") {
+    const captain = getCaptain(last.captainId);
+    if (captain) {
+      captain.budget += last.price;
+      captain.players = (captain.players || []).filter(p => p.id !== player.id);
+    }
+    player.status = "available";
+    player.soldToCaptainId = null;
+    player.soldPrice = null;
+    state.currentPlayerId = player.id;
+    toast("Undid sale of " + player.name);
+  } else if (last.type === "unsold") {
+    player.status = "available";
+    state.currentPlayerId = player.id;
+    toast("Undid unsold mark for " + player.name);
+  } else if (last.type === "added") {
+    state.players = state.players.filter(p => p.id !== player.id);
+    toast("Removed " + player.name);
+  }
+  saveState();
+  renderApp();
+}
+
+function addPlayer(name) {
+  name = (name || "").trim();
+  if (!name) { toast("Enter a name", "error"); return false; }
+  const dup = state.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.status !== "sold");
+  if (dup) { toast("Player already exists", "error"); return false; }
+  const player = {
+    id: slug(name) + "_" + Math.random().toString(36).slice(2, 6),
+    name,
+    status: "available",
+    soldToCaptainId: null,
+    soldPrice: null,
+  };
+  state.players.push(player);
+  state.history.push({ type: "added", playerId: player.id, at: Date.now() });
+  saveState();
+  renderApp();
+  toast("Added " + name);
+  return true;
+}
+
+function reauctionUnsold() {
+  const unsold = unsoldPlayers();
+  if (!unsold.length) { toast("No unsold players", "error"); return; }
+  unsold.forEach(p => { p.status = "available"; });
+  saveState();
+  renderApp();
+  toast("Brought " + unsold.length + " unsold player(s) back to pool");
+}
+
+// ========================================================================
+// Round / auction completion popups
+// ========================================================================
+function maybeShowRoundCompleteModal() {
+  if (role !== "host") return;
+  if (state.currentPlayerId) return;
+  const avail = availablePlayers().length;
+  const unsold = unsoldPlayers().length;
+  const sold = soldPlayers().length;
+  if (avail !== 0 || sold === 0) return;
+  if (unsold > 0) {
+    document.getElementById("roundUnsoldCount").textContent = unsold;
+    document.getElementById("roundCompleteModal").classList.remove("hidden");
+  } else {
+    document.getElementById("auctionDoneModal").classList.remove("hidden");
+  }
+}
+
+function closeRoundCompleteModal() {
+  document.getElementById("roundCompleteModal").classList.add("hidden");
+}
+function closeAuctionDoneModal() {
+  document.getElementById("auctionDoneModal").classList.add("hidden");
+}
+
+async function resetAll() {
+  if (!confirm("Wipe ALL auction data and run setup again? This cannot be undone.")) return;
+  await Cloud.wipe();
+  state = emptyState();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  routeAfterStateLoaded();
+  toast("Auction reset");
+}
+
+// ========================================================================
+// Excel Export
+// ========================================================================
+function exportExcel() {
+  if (typeof XLSX === "undefined") {
+    toast("Excel library still loading, try again", "error");
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+
+  // Summary sheet
+  const summaryRows = [
+    ["Team", "Captain", "Budget Spent", "Budget Remaining", "Players Bought", "Slots Left"],
+    ...state.captains.map(c => [
+      c.name, c.name,
+      state.startingBudget - c.budget, c.budget,
+      (c.players || []).length,
+      state.maxSlotsPerCaptain - (c.players || []).length,
+    ]),
+    [],
+    ["Totals"],
+    ["Players Sold", soldPlayers().length],
+    ["Players Unsold", unsoldPlayers().length],
+    ["Players Available (not auctioned)", availablePlayers().length],
+    ["Starting Budget", state.startingBudget],
+    ["Max Slots / Captain", state.maxSlotsPerCaptain],
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  wsSummary["!cols"] = [{wch: 22},{wch: 22},{wch: 16},{wch: 18},{wch: 16},{wch: 12}];
+  XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
+
+  // Per-team sheets
+  state.captains.forEach(c => {
+    const rows = [
+      ["Team " + c.name],
+      ["Budget Remaining", c.budget],
+      ["Spent", state.startingBudget - c.budget],
+      ["Players Owned", (c.players || []).length],
+      ["Slots Left", state.maxSlotsPerCaptain - (c.players || []).length],
+      [],
+      ["#", "Player", "Price"],
+    ];
+    (c.players || []).forEach((p, i) => {
+      rows.push([i + 1, p.name, p.price]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{wch: 4},{wch: 26},{wch: 10}];
+    const sheetName = (c.name || ("Captain")).substring(0, 28) || ("Captain " + (state.captains.indexOf(c) + 1));
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  });
+
+  // All players sheet
+  const allRows = [["Player", "Status", "Team", "Price"]];
+  state.players.forEach(p => {
+    allRows.push([
+      p.name,
+      p.status,
+      p.soldToCaptainId ? ((getCaptain(p.soldToCaptainId) || {}).name || "") : "",
+      p.soldPrice == null ? "" : p.soldPrice,
+    ]);
+  });
+  const wsAll = XLSX.utils.aoa_to_sheet(allRows);
+  wsAll["!cols"] = [{wch: 26},{wch: 12},{wch: 22},{wch: 10}];
+  XLSX.utils.book_append_sheet(wb, wsAll, "All Players");
+
+  // Unsold sheet
+  const unsoldRows = [["Player"]];
+  unsoldPlayers().forEach(p => unsoldRows.push([p.name]));
+  const wsUnsold = XLSX.utils.aoa_to_sheet(unsoldRows);
+  wsUnsold["!cols"] = [{wch: 26}];
+  XLSX.utils.book_append_sheet(wb, wsUnsold, "Unsold");
+
+  const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16);
+  const fname = (roomId || "auction").replace(/[^a-z0-9\-]+/gi, "_") + "_" + stamp + ".xlsx";
+  XLSX.writeFile(wb, fname);
+}
+
+// ========================================================================
+// Rendering
+// ========================================================================
+let lastRenderedPlayerId = null;
+function renderHeader() {
+  const badge = document.getElementById("roleBadge");
+  badge.textContent = role.toUpperCase();
+  badge.className = "role-badge " + (role === "viewer" ? "viewer" : "");
+
+  const total = state.players.length;
+  const sold = soldPlayers().length;
+  const unsold = unsoldPlayers().length;
+  document.getElementById("statusPill").textContent =
+    `${sold} sold · ${unsold} unsold · ${total - sold - unsold} left`;
+
+  const sync = document.getElementById("syncPill");
+  if (Cloud.enabled) {
+    sync.textContent = "Live sync • " + roomId;
+    sync.title = "Connected to Firebase — all devices stay in sync";
+    sync.style.color = "#7ee9c8";
+    sync.style.borderColor = "#1f8a66";
+  } else {
+    sync.textContent = "Local only";
+    sync.title = "Firebase not connected";
+  }
+
+  document.getElementById("sessionInfo").textContent =
+    "Started " + fmtTime(state.createdAt) + " · room: " + roomId;
+
+  document.querySelectorAll(".host-only").forEach(el => {
+    el.classList.toggle("hidden", role !== "host");
+  });
+}
+
+function renderCurrentPlayer() {
+  const box = document.getElementById("currentPlayerBox");
+  const sellBox = document.getElementById("sellControlsBox");
+  if (!state.currentPlayerId) {
+    box.innerHTML = `<div class="placeholder-card">No player up for bidding. ${role === "host" ? "Click <b>Pick Random Player</b> to start." : "Waiting for host to pick the next player…"}</div>`;
+    sellBox.classList.add("hidden");
+    lastRenderedPlayerId = null;
+    return;
+  }
+  const p = getPlayer(state.currentPlayerId);
+  if (!p) {
+    box.innerHTML = `<div class="placeholder-card">Player not found.</div>`;
+    sellBox.classList.add("hidden");
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="current-card">
+      <div class="current-meta">Up for bidding</div>
+      <div class="current-name">${escapeHtml(p.name)}</div>
+    </div>
+  `;
+  if (role === "host") {
+    sellBox.classList.remove("hidden");
+    const sel = document.getElementById("sellTeamSelect");
+    const prevTeam = sel.value;
+    sel.innerHTML = state.captains.map(c => {
+      const left = captainSlotsLeft(c);
+      const tag = left <= 0 ? " — FULL" : ` — ${c.budget} pts · ${left} slot${left===1?"":"s"}`;
+      return `<option value="${c.id}"${left<=0?" disabled":""}>${escapeHtml(c.name)}${tag}</option>`;
+    }).join("");
+    if (prevTeam) {
+      // restore previous selection if still selectable
+      const opt = sel.querySelector(`option[value="${prevTeam}"]`);
+      if (opt && !opt.disabled) sel.value = prevTeam;
+    }
+    if (lastRenderedPlayerId !== p.id) {
+      document.getElementById("sellPriceInput").value = "";
+      document.getElementById("sellPriceInput").focus();
+    }
+  } else {
+    sellBox.classList.add("hidden");
+  }
+  lastRenderedPlayerId = p.id;
+}
+
+function renderTeams() {
+  const grid = document.getElementById("teamsGrid");
+  grid.innerHTML = (state.captains || []).map((c, idx) => {
+    const players = Array.isArray(c.players) ? c.players : [];
+    const budget = typeof c.budget === "number" ? c.budget : state.startingBudget;
+    const spent = state.startingBudget - budget;
+    const slotsLeft = state.maxSlotsPerCaptain - players.length;
+    const slotsText = slotsLeft <= 0
+      ? `<span class="full">SLOTS FULL</span>`
+      : `${slotsLeft} slot${slotsLeft === 1 ? "" : "s"} left of ${state.maxSlotsPerCaptain}`;
+    const playersHtml = players.length
+      ? `<ul class="team-players">${players.map(p => `
+          <li>
+            <span class="pname">${escapeHtml(p.name)}</span>
+            <span class="price">${p.price}</span>
+          </li>`).join("")}</ul>`
+      : `<div class="team-empty">No players yet</div>`;
+    const color = CAPTAIN_COLORS[idx % CAPTAIN_COLORS.length];
+    return `
+      <div class="team-card" style="--accent: ${color};">
+        <div class="team-head">
+          <div>
+            <div class="team-name">${escapeHtml(c.name)}</div>
+            <div class="team-meta">${players.length} player(s) · spent ${spent}</div>
+            <div class="team-slots">${slotsText}</div>
+          </div>
+          <div class="team-budget">${budget}<small>/ ${state.startingBudget}</small></div>
+        </div>
+        ${playersHtml}
+      </div>`;
+  }).join("");
+}
+
+const PENCIL_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+
+function chipHtml(p, opts) {
+  opts = opts || {};
+  const unsold = !!opts.unsold;
+  const isCurrent = p.id === state.currentPlayerId;
+  const pickable = role === "host" && !isCurrent;
+  const classes = [
+    "chip",
+    pickable ? "chip-pickable" : "",
+    isCurrent ? "chip-current" : "",
+    unsold ? "chip-unsold" : "",
+  ].filter(Boolean).join(" ");
+
+  const dataAttrs = pickable
+    ? `data-action="pick" data-id="${escapeAttr(p.id)}"`
+    : `data-id="${escapeAttr(p.id)}"`;
+
+  const edit = role === "host"
+    ? `<button class="chip-edit" data-action="edit" data-id="${escapeAttr(p.id)}" title="Edit player name">${PENCIL_SVG}</button>`
+    : "";
+
+  return `<span class="${classes}" ${dataAttrs}>
+    <span class="chip-name">${escapeHtml(p.name)}</span>
+    ${edit}
+  </span>`;
+}
+
+function renderLists() {
+  const avail = availablePlayers().slice().sort((a,b) => a.name.localeCompare(b.name));
+  const unsold = unsoldPlayers().slice().sort((a,b) => a.name.localeCompare(b.name));
+  document.getElementById("availableCount").textContent = avail.length;
+  document.getElementById("unsoldCount").textContent = unsold.length;
+
+  const availList = document.getElementById("availableList");
+  availList.innerHTML = avail.length
+    ? avail.map(p => chipHtml(p)).join("")
+    : `<div class="empty">No available players</div>`;
+
+  const unsoldList = document.getElementById("unsoldList");
+  unsoldList.innerHTML = unsold.length
+    ? unsold.map(p => chipHtml(p, { unsold: true })).join("")
+    : `<div class="empty">No unsold players</div>`;
+}
+
+function renderApp() {
+  if (!state) return;
+  if (!state.setupComplete) {
+    if (role === "host") {
+      showOnly("setupView");
+      renderSetup();
+      return;
+    } else {
+      // viewer landing while host still setting up
+      document.getElementById("currentPlayerBox").innerHTML =
+        `<div class="placeholder-card">Waiting for host to finish setup…</div>`;
+      document.getElementById("teamsGrid").innerHTML = "";
+      document.getElementById("availableList").innerHTML = `<div class="empty">Auction not configured yet</div>`;
+      document.getElementById("unsoldList").innerHTML = `<div class="empty">—</div>`;
+      document.getElementById("availableCount").textContent = "0";
+      document.getElementById("unsoldCount").textContent = "0";
+      renderHeader();
+      return;
+    }
+  }
+  renderHeader();
+  renderCurrentPlayer();
+  renderTeams();
+  renderLists();
+}
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+// ========================================================================
+// Modals
+// ========================================================================
+function openAddPlayerModal(prefill) {
+  document.getElementById("addPlayerTitle").textContent = prefill ? "Edit Player" : "Add Player";
+  document.getElementById("newPlayerName").value  = prefill ? prefill.name : "";
+  document.getElementById("addPlayerModal").classList.remove("hidden");
+  document.getElementById("addPlayerModal").dataset.editId = prefill ? prefill.id : "";
+  setTimeout(() => document.getElementById("newPlayerName").focus(), 50);
+}
+function closeAddPlayerModal() {
+  document.getElementById("addPlayerModal").classList.add("hidden");
+  document.getElementById("addPlayerModal").dataset.editId = "";
+}
+
+function openManualPickModal() {
+  const sel = document.getElementById("manualPickSelect");
+  const avail = availablePlayers().slice().sort((a,b) => a.name.localeCompare(b.name));
+  if (!avail.length) {
+    toast("No available players", "error");
+    return;
+  }
+  sel.innerHTML = avail.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+  document.getElementById("manualPickModal").classList.remove("hidden");
+}
+function closeManualPickModal() {
+  document.getElementById("manualPickModal").classList.add("hidden");
+}
+
+// ========================================================================
+// Wiring
+// ========================================================================
+async function afterLogin() {
+  document.getElementById("statusPill") && (document.getElementById("statusPill").textContent = "Connecting…");
+  await ensureState();
+  routeAfterStateLoaded();
+}
+
+function bindLogin() {
+  const pin = document.getElementById("pinInput");
+  const btn = document.getElementById("loginBtn");
+  const err = document.getElementById("loginError");
+  const attempt = () => {
+    const v = pin.value.trim();
+    if (!v) return;
+    if (login(v)) {
+      err.textContent = "";
+      afterLogin();
+    } else {
+      err.textContent = "Invalid PIN. Try again.";
+      pin.value = "";
+      pin.focus();
+    }
+  };
+  btn.addEventListener("click", attempt);
+  pin.addEventListener("keydown", e => { if (e.key === "Enter") attempt(); });
+  pin.focus();
+}
+
+function bindSetup() {
+  document.getElementById("setupStep1Next").addEventListener("click", setupStep1Submit);
+  document.getElementById("setupStep2Back").addEventListener("click", () => goToSetupStep(1));
+  document.getElementById("setupStep2Next").addEventListener("click", setupStep2Submit);
+  document.getElementById("setupStep3Back").addEventListener("click", () => goToSetupStep(2));
+  document.getElementById("setupStep3Finish").addEventListener("click", setupStep3Finish);
+  document.getElementById("setupPlayersText").addEventListener("input", updateSetupPlayerCount);
+}
+
+function bindApp() {
+  document.getElementById("exitBtn").addEventListener("click", logout);
+
+  document.getElementById("pickRandomBtn").addEventListener("click", pickRandomPlayer);
+  document.getElementById("manualPickBtn").addEventListener("click", openManualPickModal);
+  document.getElementById("undoBtn").addEventListener("click", undoLast);
+
+  document.getElementById("sellBtn").addEventListener("click", () => {
+    const captainId = document.getElementById("sellTeamSelect").value;
+    const price = parseInt(document.getElementById("sellPriceInput").value, 10);
+    sellCurrent(captainId, price);
+  });
+  document.getElementById("sellPriceInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") document.getElementById("sellBtn").click();
+  });
+  document.getElementById("unsoldBtn").addEventListener("click", () => {
+    if (confirm("Mark current player as unsold?")) markCurrentUnsold();
+  });
+
+  document.getElementById("addPlayerBtn").addEventListener("click", () => openAddPlayerModal(null));
+  document.getElementById("cancelAddPlayer").addEventListener("click", closeAddPlayerModal);
+  document.getElementById("confirmAddPlayer").addEventListener("click", () => {
+    const name = document.getElementById("newPlayerName").value;
+    const editId = document.getElementById("addPlayerModal").dataset.editId;
+    if (editId) {
+      const p = getPlayer(editId);
+      if (p) {
+        p.name = (name || "").trim() || p.name;
+        saveState();
+        renderApp();
+        toast("Updated " + p.name);
+        closeAddPlayerModal();
+      }
+    } else {
+      if (addPlayer(name)) closeAddPlayerModal();
+    }
+  });
+
+  document.getElementById("cancelManualPick").addEventListener("click", closeManualPickModal);
+  document.getElementById("confirmManualPick").addEventListener("click", () => {
+    const id = document.getElementById("manualPickSelect").value;
+    if (id) { pickPlayer(id); closeManualPickModal(); }
+  });
+
+  document.getElementById("reauctionBtn").addEventListener("click", () => {
+    if (confirm("Bring all unsold players back into the available pool?")) reauctionUnsold();
+  });
+  document.getElementById("exportBtn").addEventListener("click", exportExcel);
+  document.getElementById("resetBtn").addEventListener("click", resetAll);
+
+  document.getElementById("roundReauction").addEventListener("click", () => {
+    reauctionUnsold();
+    closeRoundCompleteModal();
+  });
+  document.getElementById("roundEndAuction").addEventListener("click", () => {
+    closeRoundCompleteModal();
+    if (soldPlayers().length > 0) {
+      document.getElementById("auctionDoneModal").classList.remove("hidden");
+    }
+  });
+  document.getElementById("auctionDoneClose").addEventListener("click", closeAuctionDoneModal);
+  document.getElementById("auctionDoneDownload").addEventListener("click", () => {
+    exportExcel();
+    closeAuctionDoneModal();
+  });
+
+  // Event delegation for chip / row actions
+  document.body.addEventListener("click", e => {
+    const trigger = e.target.closest("[data-action]");
+    if (!trigger) return;
+    if (role !== "host") return;
+    const action = trigger.dataset.action;
+    const id = trigger.dataset.id;
+    if (action === "pick") pickPlayer(id);
+    if (action === "edit") {
+      e.stopPropagation();
+      const p = getPlayer(id);
+      if (p) openAddPlayerModal(p);
+    }
+  });
+
+  // Cross-tab sync (same browser)
+  window.addEventListener("storage", e => {
+    if (e.key === STORAGE_KEY) {
+      state = loadLocalState() || state;
+      routeAfterStateLoaded();
+    }
+  });
+
+  // Periodic refresh for viewer in local-only mode
+  setInterval(() => {
+    if (role !== "viewer" || Cloud.enabled) return;
+    const latest = loadLocalState();
+    if (latest && JSON.stringify(latest) !== JSON.stringify(state)) {
+      state = latest;
+      routeAfterStateLoaded();
+    }
+  }, 1500);
+}
+
+// ========================================================================
+// Boot
+// ========================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  roomId = loadRoom();
+  bindLogin();
+  bindSetup();
+  bindApp();
+  if (restoreSession()) {
+    afterLogin();
+  }
+});
+</script>
+</body>
+</html>
